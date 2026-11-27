@@ -23,7 +23,7 @@ body {
 
 .draggable-card {
     cursor: grab;
-    transition: transform 0.15s ease, background-color 0.15s ease;
+    transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .draggable-card:active {
@@ -42,4 +42,13 @@ td.droppable-cell {
 td.droppable-cell.drag-over {
     background-color: rgba(59, 130, 246, 0.15);
     border: 2px dashed #3b82f6;
+}
+
+.viaje-card {
+    transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.viaje-card:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
 }

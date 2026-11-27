@@ -10,6 +10,9 @@
 </head>
 <body class="bg-slate-900 text-slate-100 font-sans antialiased min-h-screen flex flex-col">
 
+    <!-- Toast de notificaciones no bloqueante -->
+    <div id="vortex-toast" class="hidden fixed bottom-5 right-5 z-[60] px-4 py-3 rounded-lg shadow-xl border text-xs font-semibold transition-all"></div>
+
     <!-- PANTALLA DE LOGIN -->
     <div id="login-screen" class="flex-grow flex items-center justify-center p-4">
         <div class="bg-slate-800 border border-slate-700 p-8 rounded-xl shadow-2xl w-full max-w-md">
@@ -20,15 +23,15 @@
             <form id="login-form" class="space-y-5">
                 <div>
                     <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Usuario</label>
-                    <input type="text" id="usuario-input" required placeholder="Ej. RCARRANZA" 
+                    <input type="text" id="usuario-input" required placeholder="Ej. RCARRANZA"
                            class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-slate-100 focus:border-blue-500 focus:outline-none">
                 </div>
                 <div>
                     <label class="block text-xs uppercase font-semibold text-slate-400 mb-1">Clave de Acceso</label>
-                    <input type="password" id="clave-input" required placeholder="••••••••" 
+                    <input type="password" id="clave-input" required placeholder="••••••••"
                            class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-slate-100 focus:border-blue-500 focus:outline-none">
                 </div>
-                <button type="submit" 
+                <button type="submit"
                         class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg transition-colors shadow-lg">
                     Iniciar Sesión
                 </button>
@@ -63,9 +66,9 @@
         <!-- Main Workspace (Calendario Completo) -->
         <main class="flex-grow p-6 flex flex-col relative">
             <section class="bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col h-[calc(100vh-120px)] shadow-xl">
-                <div class="flex justify-between items-center mb-4">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
                     <h3 class="text-lg font-bold text-slate-200">Programación Semanal de Viajes (Calendario Interactivo)</h3>
-                    <div class="flex space-x-2 text-xs">
+                    <div class="flex flex-wrap gap-2 text-xs">
                         <span class="px-2 py-1 bg-amber-900/50 text-amber-300 rounded border border-amber-700">Carga</span>
                         <span class="px-2 py-1 bg-blue-900/50 text-blue-300 rounded border border-blue-700">Tránsito</span>
                         <span class="px-2 py-1 bg-purple-900/50 text-purple-300 rounded border border-purple-700">Descargando</span>
@@ -76,14 +79,14 @@
                     <table class="w-full border-collapse text-left text-sm">
                         <thead class="bg-slate-900 text-slate-400 uppercase text-xs sticky top-0 z-10">
                             <tr>
-                                <th class="p-3 border-b border-slate-700">Unidad / Conductor Base</th>
-                                <th class="p-3 border-b border-slate-700">Lunes</th>
-                                <th class="p-3 border-b border-slate-700">Martes</th>
-                                <th class="p-3 border-b border-slate-700">Miércoles</th>
-                                <th class="p-3 border-b border-slate-700">Jueves</th>
-                                <th class="p-3 border-b border-slate-700">Viernes</th>
-                                <th class="p-3 border-b border-slate-700">Sábado</th>
-                                <th class="p-3 border-b border-slate-700">Domingo</th>
+                                <th class="p-3 border-b border-slate-700 min-w-[210px]">Unidad / Conductor Base</th>
+                                <th class="p-3 border-b border-slate-700 min-w-[150px]">Lunes</th>
+                                <th class="p-3 border-b border-slate-700 min-w-[150px]">Martes</th>
+                                <th class="p-3 border-b border-slate-700 min-w-[150px]">Miércoles</th>
+                                <th class="p-3 border-b border-slate-700 min-w-[150px]">Jueves</th>
+                                <th class="p-3 border-b border-slate-700 min-w-[150px]">Viernes</th>
+                                <th class="p-3 border-b border-slate-700 min-w-[150px]">Sábado</th>
+                                <th class="p-3 border-b border-slate-700 min-w-[150px]">Domingo</th>
                             </tr>
                         </thead>
                         <tbody id="gantt-tbody" class="divide-y divide-slate-700">
@@ -102,11 +105,94 @@
             <button id="cerrar-flotante" class="text-slate-400 hover:text-white font-bold text-sm px-2">✕</button>
         </div>
         <div class="mb-3">
-            <input type="text" id="buscar-unidad" placeholder="Filtrar conductor o placa..." 
+            <input type="text" id="buscar-unidad" placeholder="Filtrar conductor o placa..."
                    class="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-blue-500">
         </div>
         <div id="lista-unidades-disponibles" class="flex-grow overflow-y-auto space-y-3 pr-1">
             <!-- Dinámico -->
+        </div>
+    </div>
+
+    <!-- MODAL PARA PROGRAMAR / EDITAR VIAJE EN EL GANTT -->
+    <div id="viaje-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-xl w-full max-w-lg p-6 shadow-2xl">
+            <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-700">
+                <h3 id="titulo-viaje-modal" class="text-base font-bold text-blue-400">Programar Viaje en Calendario</h3>
+                <button id="cerrar-viaje-modal" class="text-slate-400 hover:text-white font-bold px-2">✕</button>
+            </div>
+
+            <div class="bg-slate-900/80 border border-slate-700 rounded-lg p-3 mb-4 text-xs space-y-1">
+                <div><span class="text-slate-400">Conductor:</span> <strong id="lbl-viaje-conductor" class="text-slate-100"></strong></div>
+                <div><span class="text-slate-400">Conjunto:</span> <span id="lbl-viaje-conjunto" class="text-blue-300"></span></div>
+                <div><span class="text-slate-400">Día:</span> <span id="lbl-viaje-dia" class="uppercase font-semibold text-amber-300"></span></div>
+            </div>
+
+            <form id="form-viaje" class="space-y-3 text-xs">
+                <input type="hidden" id="viaje-id">
+                <input type="hidden" id="viaje-asignacion-id">
+                <input type="hidden" id="viaje-conductor-dni">
+                <input type="hidden" id="viaje-tracto-codigo">
+                <input type="hidden" id="viaje-carreta-codigo">
+                <input type="hidden" id="viaje-dia">
+
+                <div>
+                    <label class="block text-slate-400 mb-1 font-semibold">Cliente *</label>
+                    <input type="text" id="viaje-cliente" required list="lista-clientes-sugeridos"
+                           placeholder="Ej. CAASA / Razón Social del cliente"
+                           class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:border-blue-500 focus:outline-none">
+                    <datalist id="lista-clientes-sugeridos"></datalist>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-400 mb-1 font-semibold">Origen</label>
+                        <input type="text" id="viaje-origen" placeholder="Ej. Trujillo / Planta"
+                               class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:border-blue-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1 font-semibold">Destino</label>
+                        <input type="text" id="viaje-destino" placeholder="Ej. Piura / Lima"
+                               class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:border-blue-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-400 mb-1 font-semibold">Estado del Viaje</label>
+                        <select id="viaje-estado" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:border-blue-500 focus:outline-none">
+                            <option value="CARGA">CARGA</option>
+                            <option value="TRANSITO">TRANSITO</option>
+                            <option value="DESCARGANDO">DESCARGANDO</option>
+                            <option value="DESCARGO">DESCARGO</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1 font-semibold">Fecha de Viaje</label>
+                        <input type="date" id="viaje-fecha"
+                               class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:border-blue-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-slate-400 mb-1 font-semibold">Observaciones</label>
+                    <input type="text" id="viaje-obs" placeholder="Guía, carga, instrucciones..."
+                           class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <div class="flex justify-between items-center pt-3 border-t border-slate-700">
+                    <button type="button" id="btn-eliminar-viaje" class="hidden bg-red-600/80 hover:bg-red-500 text-white px-3 py-2 rounded-lg font-semibold">
+                        Eliminar Viaje
+                    </button>
+                    <div class="flex space-x-2 ml-auto">
+                        <button type="button" id="btn-cancelar-viaje" class="bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-lg font-semibold">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-semibold shadow">
+                            Guardar Viaje
+                        </button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -117,20 +203,23 @@
                 <h3 class="text-lg font-bold text-purple-400">Panel de Administración y CRUD de Flota (Jefe de Programación)</h3>
                 <button id="cerrar-admin-modal" class="text-slate-400 hover:text-white font-bold px-3 py-1 text-lg">✕</button>
             </div>
-            
+
             <!-- Pestañas de Navegación del Panel Admin -->
             <div class="flex space-x-2 border-b border-slate-700 pb-3 mb-4">
-                <button onclick="cambiarTabAdmin('unidades')" id="tab-btn-unidades" class="px-4 py-2 bg-purple-600 text-white rounded-lg text-xs font-semibold shadow">CRUD Unidades</button>
-                <button onclick="cambiarTabAdmin('conductores')" id="tab-btn-conductores" class="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-600">CRUD Conductores</button>
-                <button onclick="cambiarTabAdmin('enganches')" id="tab-btn-enganches" class="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-600">Asignar / Enganchar Unidades</button>
+                <button type="button" data-tab="unidades" id="tab-btn-unidades" class="px-4 py-2 bg-purple-600 text-white rounded-lg text-xs font-semibold shadow">CRUD Unidades</button>
+                <button type="button" data-tab="conductores" id="tab-btn-conductores" class="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-600">CRUD Conductores</button>
+                <button type="button" data-tab="enganches" id="tab-btn-enganches" class="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-600">Asignar / Enganchar Unidades</button>
             </div>
 
             <div class="flex-grow overflow-y-auto pr-2 space-y-4">
-                
+
                 <!-- SECCIÓN 1: CRUD UNIDADES -->
                 <div id="seccion-unidades" class="admin-section space-y-4">
                     <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
-                        <h4 class="font-semibold text-slate-200 mb-3 text-sm" id="titulo-form-unidad">Añadir Nueva Unidad</h4>
+                        <div class="flex justify-between items-center mb-3">
+                            <h4 class="font-semibold text-slate-200 text-sm" id="titulo-form-unidad">Añadir Nueva Unidad</h4>
+                            <button type="button" id="btn-cancelar-edit-unidad" class="hidden text-xs text-slate-400 hover:text-white underline">Cancelar edición</button>
+                        </div>
                         <form id="form-unidad" class="grid grid-cols-1 md:grid-cols-5 gap-3">
                             <input type="text" id="uni-codigo" placeholder="Código (ej. TR-001)" required class="bg-slate-800 border border-slate-700 rounded p-2 text-xs text-slate-200">
                             <input type="text" id="uni-placa" placeholder="Placa (ej. ASK-917)" required class="bg-slate-800 border border-slate-700 rounded p-2 text-xs text-slate-200">
@@ -149,7 +238,7 @@
                                 <option value="TRACTO">TRACTO</option>
                             </select>
                             <input type="text" id="uni-marca" placeholder="Marca" class="bg-slate-800 border border-slate-700 rounded p-2 text-xs text-slate-200">
-                            <button type="submit" class="bg-purple-600 hover:bg-purple-500 text-white rounded text-xs font-semibold py-2">Guardar Unidad</button>
+                            <button type="submit" id="btn-submit-unidad" class="bg-purple-600 hover:bg-purple-500 text-white rounded text-xs font-semibold py-2">Guardar Unidad</button>
                         </form>
                     </div>
                     <div class="border border-slate-700 rounded-lg overflow-hidden">
@@ -171,13 +260,16 @@
                 <!-- SECCIÓN 2: CRUD CONDUCTORES -->
                 <div id="seccion-conductores" class="admin-section hidden space-y-4">
                     <div class="bg-slate-900 p-4 rounded-xl border border-slate-700">
-                        <h4 class="font-semibold text-slate-200 mb-3 text-sm" id="titulo-form-conductor">Añadir Nuevo Conductor</h4>
+                        <div class="flex justify-between items-center mb-3">
+                            <h4 class="font-semibold text-slate-200 text-sm" id="titulo-form-conductor">Añadir Nuevo Conductor</h4>
+                            <button type="button" id="btn-cancelar-edit-conductor" class="hidden text-xs text-slate-400 hover:text-white underline">Cancelar edición</button>
+                        </div>
                         <form id="form-conductor" class="grid grid-cols-1 md:grid-cols-5 gap-3">
                             <input type="text" id="cond-dni" placeholder="DNI (Único)" required class="bg-slate-800 border border-slate-700 rounded p-2 text-xs text-slate-200">
                             <input type="text" id="cond-nombre" placeholder="Nombre Completo" required class="bg-slate-800 border border-slate-700 rounded p-2 text-xs text-slate-200">
                             <input type="text" id="cond-licencia" placeholder="Nº Licencia" class="bg-slate-800 border border-slate-700 rounded p-2 text-xs text-slate-200">
                             <input type="text" id="cond-telefono" placeholder="Teléfono" class="bg-slate-800 border border-slate-700 rounded p-2 text-xs text-slate-200">
-                            <button type="submit" class="bg-purple-600 hover:bg-purple-500 text-white rounded text-xs font-semibold py-2">Guardar Conductor</button>
+                            <button type="submit" id="btn-submit-conductor" class="bg-purple-600 hover:bg-purple-500 text-white rounded text-xs font-semibold py-2">Guardar Conductor</button>
                         </form>
                     </div>
                     <div class="border border-slate-700 rounded-lg overflow-hidden">
