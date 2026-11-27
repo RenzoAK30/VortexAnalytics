@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vortex-Dashboard</title>
+    <link rel="icon" type="image/x-icon" href="vortex.ico">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkbg: '#0b0f17',
+                        cardbg: '#131b2e',
+                        borderglow: '#1e293b',
+                        neonCian: '#00f2fe',
+                        neonPurple: '#9d4edd',
+                        neonEmerald: '#10b981',
+                        neonAmber: '#f59e0b',
+                        neonRose: '#f43f5e'
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+
+    <!-- Librerías Externas -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+
+    <!-- Iconos y Fuentes -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Estilos Personalizados -->
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+    <!-- Top Header -->
+    <header class="bg-[#0f172a] border-b border-slate-800 sticky top-0 z-50 shadow-2xl">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            <div class="flex items-center space-x-4">
+                <button onclick="toggleSidebar()" class="text-slate-400 hover:text-white text-xl p-2.5 rounded-xl bg-slate-800 border border-slate-700 transition-all flex items-center justify-center">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <img src="logo.png" alt="Logo Vortex" class="w-44 h-14 rounded-2xl object-cover shadow-lg shadow-indigo-500/30">
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <input type="file" id="excelFile" accept=".xlsx, .xls" class="hidden" onchange="handleFileUpload(event)">
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="flex-1 flex max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 gap-6 relative">
+
+        <!-- MENÚ LATERAL -->
+        <aside id="sidebar" class="w-64 flex-shrink-0 space-y-6 hidden fixed lg:sticky top-24 left-4 z-40">
+            <div class="glass-card rounded-2xl p-4 space-y-6 shadow-2xl border border-slate-800">
+                <div class="pb-2 border-b border-slate-800 flex justify-between items-center">
+                    <span class="text-xs font-black uppercase text-cyan-400 tracking-wider flex items-center">
+                        <i class="fa-solid fa-compass mr-2"></i>Navegación Principal
+                    </span>
+                    <button onclick="toggleSidebar()" class="text-slate-500 hover:text-white text-xs p-1">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div>
+                    <button onclick="switchTab('general')" id="navGeneralBtn" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-between text-slate-300 hover:bg-slate-800/60 menu-item-active">
+                        <span class="flex items-center"><i class="fa-solid fa-chart-pie mr-2.5 text-cyan-400"></i>Resumen General</span>
+                    </button>
+                </div>
+
+                <div class="space-y-1.5">
+                    <button onclick="toggleGroup('groupReportes')" class="w-full flex items-center justify-between text-xs font-bold uppercase text-slate-400 px-2 py-1.5 hover:text-slate-200">
+                        <span class="flex items-center"><i class="fa-solid fa-folder-open text-amber-400 mr-2"></i>Reportes</span>
+                        <i id="iconGroupReportes" class="fa-solid fa-chevron-down text-[10px] transition-transform"></i>
+                    </button>
+                    <div id="groupReportes" class="pl-3 space-y-1 border-l-2 border-slate-800 ml-2">
+                        <button onclick="switchTab('carga')" id="navCargaBtn" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition flex items-center">
+                            <i class="fa-solid fa-truck-fast mr-2 text-cyan-400"></i>Análisis de Carga
+                        </button>
+                        <button onclick="switchTab('drivers')" id="navDriversBtn" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition flex items-center">
+                            <i class="fa-solid fa-users-viewfinder mr-2 text-amber-400"></i>Chofer por cliente
+                        </button>
+                        <button onclick="switchTab('programadores')" id="navProgramadoresBtn" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition flex items-center">
+                            <i class="fa-solid fa-user-tie mr-2 text-cyan-400"></i>Análisis Programador
+                        </button>
+                        <button onclick="switchTab('monthly')" id="navMonthlyBtn" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition flex items-center">
+                            <i class="fa-solid fa-calendar-days mr-2 text-emerald-400"></i>Mes a Mes
+                        </button>
+                        <button onclick="switchTab('partial')" id="navPartialBtn" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition flex items-center">
+                            <i class="fa-solid fa-sliders mr-2 text-cyan-400"></i>Comparativa de Rango
+                        </button>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <button onclick="toggleGroup('groupHistorial')" class="w-full flex items-center justify-between text-xs font-bold uppercase text-slate-400 px-2 py-1.5 hover:text-slate-200">
+                        <span class="flex items-center"><i class="fa-solid fa-clock-rotate-left text-purple-400 mr-2"></i>Historial</span>
+                        <i id="iconGroupHistorial" class="fa-solid fa-chevron-down text-[10px] transition-transform"></i>
+                    </button>
+                    <div id="groupHistorial" class="pl-3 space-y-1 border-l-2 border-slate-800 ml-2">
+                        <button onclick="switchTab('history')" id="navHistoryBtn" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition flex items-center">
+                            <i class="fa-solid fa-id-badge mr-2 text-purple-400"></i>Viajes por Conductor
+                        </button>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <button onclick="toggleGroup('groupCaasa')" class="w-full flex items-center justify-between text-xs font-bold uppercase text-slate-400 px-2 py-1.5 hover:text-slate-200">
+                        <span class="flex items-center"><i class="fa-solid fa-industry text-indigo-400 mr-2"></i>Operaciones</span>
+                        <i id="iconGroupCaasa" class="fa-solid fa-chevron-down text-[10px] transition-transform"></i>
+                    </button>
+                    <div id="groupCaasa" class="pl-3 space-y-1 border-l-2 border-slate-800 ml-2">
+                        <button onclick="switchTab('caasa')" id="navCaasaBtn" class="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition flex items-center">
+                            <i class="fa-solid fa-chart-column mr-2 text-indigo-400"></i>Análisis CAASA (Aceros)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ÁREA DE CONTENIDO -->
+        <main class="flex-1 space-y-6 overflow-hidden">
+
+            <!-- Zona de Carga -->
+            <div id="uploadZone" class="glass-card rounded-3xl p-6 sm:p-10 text-center relative overflow-hidden transition-all duration-300 border-2 border-dashed border-indigo-500/30 my-4 shadow-2xl">
+                <div class="max-w-2xl mx-auto space-y-4 sm:space-y-6 relative z-10">
+                    <div id="loadingIconContainer" class="w-16 h-16 sm:w-20 sm:h-20 bg-cyan-500/20 text-cyan-400 rounded-3xl flex items-center justify-center mx-auto text-2xl sm:text-3xl border border-cyan-500/30 animate-pulse">
+                        <i class="fa-solid fa-spinner fa-spin"></i>
+                    </div>
+                    <div>
+                        <h2 id="loadingTitle" class="text-xl sm:text-3xl font-black text-white tracking-tight">Sincronizando con Supabase...</h2>
+                        <p id="loadingText" class="text-slate-400 text-xs sm:text-sm mt-2">
+                            Obteniendo todos los registros actualizados...
+                        </p>
+                    </div>
+                    <div class="pt-2 flex flex-col sm:flex-row justify-center items-center gap-3">
+                        <label for="excelFile" class="cursor-pointer bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-6 py-3 rounded-xl text-xs uppercase tracking-wider transition shadow-lg flex items-center space-x-2">
+                            <i class="fa-solid fa-file-excel mr-1"></i> Seleccionar Archivo Excel
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div id="dashboardApp" class="hidden space-y-6">
+                <!-- Filtros Globales -->
+                <section class="glass-card rounded-2xl p-4 sm:p-5 shadow-2xl border border-slate-800">
+                    <div class="flex items-center justify-between mb-3 border-b border-slate-800/80 pb-2.5">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-sliders text-cyan-400 text-base"></i>
+                            <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider">Filtros Globales</h3>
+                        </div>
+                        <button onclick="resetFilters()" class="text-xs text-slate-400 hover:text-cyan-400 transition-colors flex items-center space-x-1 font-semibold">
+                            <i class="fa-solid fa-rotate-right"></i><span>Restablecer</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Mes / Periodo</label>
+                            <select id="filterMonth" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                                <option value="">Todos los Meses</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Cliente</label>
+                            <select id="filterClient" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                                <option value="">Todos los Clientes</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Tipo de Unidad</label>
+                            <select id="filterUnitType" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                                <option value="">Todas (Propia/Tercero)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Tipo de Remolque</label>
+                            <select id="filterTrailer" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                                <option value="">Todos los Remolques</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Conductor / Chofer</label>
+                            <select id="filterChofer" onchange="applyFilters()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                                <option value="">Todos los Choferes</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- KPIs -->
+                <section class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                    <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-cyan-400">
+                        <p class="text-[10px] sm:text-[11px] font-bold uppercase text-slate-400">Total Viajes</p>
+                        <h3 id="kpiTotalViajes" class="text-xl sm:text-2xl font-black text-white mt-0.5">0</h3>
+                        <p class="text-[9px] sm:text-[10px] text-cyan-400 font-semibold mt-0.5">DATA CLIENTES</p>
+                    </div>
+                    <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-purple-500">
+                        <p class="text-[10px] sm:text-[11px] font-bold uppercase text-slate-400">Clientes</p>
+                        <h3 id="kpiClientesCount" class="text-xl sm:text-2xl font-black text-white mt-0.5">0</h3>
+                        <p class="text-[9px] sm:text-[10px] text-purple-400 font-semibold mt-0.5">Empresas</p>
+                    </div>
+                    <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-emerald-400">
+                        <p class="text-[10px] sm:text-[11px] font-bold uppercase text-slate-400">Flota Propia</p>
+                        <h3 id="kpiPropiaRatio" class="text-xl sm:text-2xl font-black text-white mt-0.5">0%</h3>
+                        <p id="kpiPropiaSub" class="text-[9px] sm:text-[10px] text-emerald-400 font-semibold mt-0.5">0 / 0</p>
+                    </div>
+                    <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-amber-500">
+                        <p class="text-[10px] sm:text-[11px] font-bold uppercase text-slate-400">Viajes ACEROS</p>
+                        <h3 id="kpiCaasaViajes" class="text-xl sm:text-2xl font-black text-white mt-0.5">0</h3>
+                        <p class="text-[9px] sm:text-[10px] text-amber-400 font-semibold mt-0.5">Operación CAASA</p>
+                    </div>
+                    <div class="glass-card rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-rose-500 col-span-2 sm:col-span-1">
+                        <p class="text-[10px] sm:text-[11px] font-bold uppercase text-slate-400">Falso Flete</p>
+                        <h3 id="kpiFalsoFlete" class="text-xl sm:text-2xl font-black text-white mt-0.5">0</h3>
+                        <p id="kpiFalsoFletePercent" class="text-[9px] sm:text-[10px] text-rose-400 font-semibold mt-0.5">0%</p>
+                    </div>
+                </section>
+
+                <!-- TAB RESUMEN GENERAL -->
+                <div id="tabGeneralContent" class="space-y-6">
+                    <div class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col w-full shadow-2xl">
+                        <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
+                            <div>
+                                <h4 class="font-extrabold text-base sm:text-lg text-white">Resumen Global por Cliente</h4>
+                                <p class="text-[11px] text-slate-400">Consolidado general de operaciones</p>
+                            </div>
+                            <span id="totalClientsCountBadge" class="text-[11px] bg-cyan-500/10 text-cyan-400 px-2.5 py-1 rounded-xl font-bold">0 Clientes</span>
+                        </div>
+                        <div class="relative w-full overflow-y-auto max-h-[450px] rounded-xl border border-slate-800/60 p-2 bg-slate-950/20">
+                            <div id="allClientsChartContainer" style="width: 100%; height: 380px;">
+                                <canvas id="chartAllClients"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col w-full shadow-2xl border-l-4 border-l-cyan-400">
+                        <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
+                            <div>
+                                <h4 class="font-extrabold text-base sm:text-lg text-white flex items-center">
+                                    <i class="fa-solid fa-chart-line text-cyan-400 mr-2"></i>Evolución de Producción por Programador (Mes a Mes)
+                                </h4>
+                                <p class="text-[11px] text-slate-400">Comportamiento mensual de cada programador en formato de líneas múltiples</p>
+                            </div>
+                        </div>
+                        <div class="relative w-full h-[360px]">
+                            <canvas id="chartProgramadoresLines"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col">
+                            <h4 class="font-extrabold text-sm sm:text-base text-white mb-4"><i class="fa-solid fa-trailer text-cyan-400 mr-2"></i>Tipos de Remolque</h4>
+                            <div class="relative flex-1 min-h-[220px]"><canvas id="chartTrailerTypes"></canvas></div>
+                        </div>
+                        <div class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col">
+                            <h4 class="font-extrabold text-sm sm:text-base text-white mb-4"><i class="fa-solid fa-chart-pie text-emerald-400 mr-2"></i>Propia vs Terceros (%)</h4>
+                            <div class="relative flex-1 min-h-[220px]"><canvas id="chartUnitOwnership"></canvas></div>
+                        </div>
+                        <div class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col">
+                            <h4 class="font-extrabold text-sm sm:text-base text-white mb-4"><i class="fa-solid fa-map-location-dot text-purple-400 mr-2"></i>Rutas Más Transitadas</h4>
+                            <div class="relative flex-1 min-h-[220px]"><canvas id="chartTopRoutes"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MÓDULO: ANÁLISIS DE CARGA -->
+                <div id="tabCargaContent" class="hidden space-y-6">
+                    <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-4 shadow-2xl border-l-4 border-l-cyan-400">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-800 pb-3">
+                            <div>
+                                <h4 class="font-extrabold text-lg sm:text-xl text-white flex items-center">
+                                    <i class="fa-solid fa-truck-fast text-cyan-400 mr-2"></i>Análisis de Unidades por Cliente (Propias vs Terceros)
+                                </h4>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Consulta la cantidad de unidades que cargaron para cada cliente filtrando por rango de fechas o de forma diaria.</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Filtrar por Cliente</label>
+                                <select id="cargaClientFilter" onchange="renderCargaReport()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 font-bold">
+                                    <option value="ALL">Todos los Clientes</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Fecha Desde</label>
+                                <input type="date" id="cargaDateStart" onchange="renderCargaReport()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Fecha Hasta</label>
+                                <input type="date" id="cargaDateEnd" onchange="renderCargaReport()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-bold">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+                                <p class="text-[10px] font-bold uppercase text-slate-400">Cargas Totales Seleccionadas</p>
+                                <h3 id="cargaKpiTotal" class="text-xl font-black text-cyan-400 mt-0.5">0</h3>
+                            </div>
+                            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+                                <p class="text-[10px] font-bold uppercase text-slate-400">Unidades Propias</p>
+                                <h3 id="cargaKpiPropias" class="text-xl font-black text-emerald-400 mt-0.5">0</h3>
+                            </div>
+                            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+                                <p class="text-[10px] font-bold uppercase text-slate-400">Unidades Terceros</p>
+                                <h3 id="cargaKpiTerceros" class="text-xl font-black text-rose-400 mt-0.5">0</h3>
+                            </div>
+                        </div>
+
+                        <div class="glass-card rounded-xl p-4 flex flex-col pt-4">
+                            <h5 class="font-bold text-xs text-slate-300 mb-3"><i class="fa-solid fa-chart-column text-cyan-400 mr-2"></i>Distribución de Carga (Propias vs Terceros)</h5>
+                            <div class="relative flex-1 min-h-[380px]"><canvas id="chartCargaPropiasTerceros"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- REPORTE: CHOFER POR CLIENTE -->
+                <div id="tabDriversContent" class="hidden space-y-6">
+                    <div class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col w-full shadow-2xl">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 border-b border-slate-800 pb-3">
+                            <div>
+                                <h4 class="font-extrabold text-base sm:text-lg text-white">Distribución de Choferes por Cliente</h4>
+                            </div>
+                            <div class="flex items-center space-x-2 w-full sm:w-auto">
+                                <label class="text-xs text-slate-400 font-semibold whitespace-nowrap">Filtrar Cliente:</label>
+                                <select id="driverClientSelect" onchange="renderDriverCrossChart()" class="bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2 w-full sm:w-48">
+                                    <option value="ALL">Todos los Clientes</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="relative w-full overflow-y-auto max-h-[450px] rounded-xl border border-slate-800/60 p-2 bg-slate-950/20">
+                            <div id="driverChartContainer" style="width: 100%; height: 380px;">
+                                <canvas id="chartDriverCross"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-4">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-800 pb-3">
+                            <h4 class="font-extrabold text-sm sm:text-base text-white"><i class="fa-solid fa-table text-amber-400 mr-2"></i>Matriz Detallada</h4>
+                            <input type="text" id="driverSearchInput" onkeyup="filterDriverTable()" placeholder="Buscar chofer..." class="bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-200 w-full sm:w-64">
+                        </div>
+                        <div class="overflow-x-auto max-h-96 rounded-xl border border-slate-800">
+                            <table class="w-full text-left text-xs text-slate-300">
+                                <thead class="bg-slate-900 text-slate-400 uppercase sticky top-0 border-b border-slate-800">
+                                    <tr>
+                                        <th class="p-3">Conductor</th>
+                                        <th class="p-3">Cliente</th>
+                                        <th class="p-3">Fechas</th>
+                                        <th class="p-3 text-center">Viajes</th>
+                                        <th class="p-3 text-center">% Part.</th>
+                                        <th class="p-3">Unidad</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="driverTableBody" class="divide-y divide-slate-800/60 bg-slate-950/40"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- REPORTE: ANÁLISIS POR PROGRAMADOR -->
+                <div id="tabProgramadoresContent" class="hidden space-y-6">
+                    <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-4 shadow-2xl border-l-4 border-l-cyan-400">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-800 pb-3">
+                            <div>
+                                <h4 class="font-extrabold text-lg sm:text-xl text-white flex items-center">
+                                    <i class="fa-solid fa-user-tie text-cyan-400 mr-2"></i>Desempeño de Programadores (Mes a Mes)
+                                </h4>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Selecciona un programador para ver su desempeño detallado</p>
+                            </div>
+                            <div class="flex items-center space-x-2 w-full sm:w-auto">
+                                <select id="selectProgramador" onchange="renderProgramadorReport()" class="bg-slate-900 border border-slate-700 text-xs text-slate-100 rounded-xl px-3 py-2 font-bold w-full sm:w-64 shadow-lg">
+                                    <option value="">-- Seleccionar Programador --</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2">
+                            <div class="glass-card rounded-xl p-4 flex flex-col">
+                                <h5 class="font-bold text-xs text-slate-300 mb-3"><i class="fa-solid fa-chart-bar text-cyan-400 mr-2"></i>Evolución Mensual del Programador</h5>
+                                <div class="relative flex-1 min-h-[280px]"><canvas id="chartProgramadorMonthly"></canvas></div>
+                            </div>
+                            <div class="glass-card rounded-xl p-4 flex flex-col">
+                                <h5 class="font-bold text-xs text-slate-300 mb-3"><i class="fa-solid fa-building text-amber-400 mr-2"></i>Distribución de Clientes</h5>
+                                <div class="relative flex-1 min-h-[280px]"><canvas id="chartProgramadorClients"></canvas></div>
+                            </div>
+                            <div class="glass-card rounded-xl p-4 flex flex-col">
+                                <h5 class="font-bold text-xs text-slate-300 mb-3"><i class="fa-solid fa-chart-pie text-emerald-400 mr-2"></i>Unidades Propias vs Terceros (%)</h5>
+                                <div class="relative flex-1 min-h-[280px]"><canvas id="chartProgramadorOwnership"></canvas></div>
+                            </div>
+                            <div class="glass-card rounded-xl p-4 flex flex-col">
+                                <h5 class="font-bold text-xs text-slate-300 mb-3"><i class="fa-solid fa-trailer text-purple-400 mr-2"></i>Cantidad por Tipo de Unidad / Remolque</h5>
+                                <div class="relative flex-1 min-h-[280px]"><canvas id="chartProgramadorUnits"></canvas></div>
+                            </div>
+                            
+                            <!-- Gráfico Exclusivo para Jesus Portilla -->
+                            <div id="containerProgramadorRutas" class="glass-card rounded-xl p-4 flex flex-col lg:col-span-2 hidden">
+                                <h5 class="font-bold text-xs text-slate-300 mb-3"><i class="fa-solid fa-route text-rose-400 mr-2"></i>Comparativa de Rutas por Origen (TRUJILLO vs PIURA)</h5>
+                                <div class="relative flex-1 min-h-[280px]"><canvas id="chartProgramadorRutas"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HISTORIAL -->
+                <div id="tabHistoryContent" class="hidden space-y-6">
+                    <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-4 border-l-4 border-l-purple-500 shadow-2xl">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-800 pb-3">
+                            <div>
+                                <h4 class="font-extrabold text-lg sm:text-xl text-white flex items-center">
+                                    <i class="fa-solid fa-clock-rotate-left text-purple-400 mr-2"></i>Historial Cronológico
+                                </h4>
+                            </div>
+                            <div class="flex items-center space-x-2 w-full sm:w-auto">
+                                <select id="singleDriverSelect" onchange="renderSingleDriverTimeline()" class="bg-slate-900 border border-slate-700 text-xs text-slate-100 rounded-xl px-3 py-2 font-bold w-full sm:w-72 shadow-lg">
+                                    <option value="">-- Seleccionar Conductor --</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="overflow-x-auto max-h-[450px] rounded-xl border border-slate-800">
+                            <table class="w-full text-left text-xs text-slate-300">
+                                <thead class="bg-slate-900 text-slate-400 uppercase sticky top-0 border-b border-slate-800">
+                                    <tr>
+                                        <th class="p-3">#</th>
+                                        <th class="p-3">Fecha</th>
+                                        <th class="p-3">Cliente</th>
+                                        <th class="p-3">Ruta</th>
+                                        <th class="p-3">Tracto</th>
+                                        <th class="p-3">Remolque</th>
+                                        <th class="p-3">Unidad</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="singleDriverTimelineBody" class="divide-y divide-slate-800/60 bg-slate-950/40">
+                                    <tr><td colspan="7" class="p-6 text-center text-slate-500 italic">Selecciona un conductor arriba.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MES A MES -->
+                <div id="tabMonthlyContent" class="hidden space-y-6">
+                    <div class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col w-full shadow-2xl">
+                        <h4 class="font-extrabold text-base sm:text-lg text-white mb-4"><i class="fa-solid fa-calendar-days text-emerald-400 mr-2"></i>Reporte de Evolución: Mes a Mes</h4>
+                        <div class="relative w-full min-h-[350px]"><canvas id="chartMonthlyComparative"></canvas></div>
+                    </div>
+                </div>
+
+                <!-- COMPARATIVA DE RANGO -->
+                <div id="tabPartialContent" class="hidden space-y-6">
+                    <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-4">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-800 pb-3">
+                            <h4 class="font-extrabold text-sm sm:text-base text-white"><i class="fa-solid fa-sliders text-cyan-400 mr-2"></i>Comparativa de Rango Temporal</h4>
+                            <div class="flex items-center space-x-2 w-full sm:w-auto">
+                                <label class="text-xs text-slate-400 font-semibold whitespace-nowrap">Filtrar Cliente:</label>
+                                <select id="compClientFilter" onchange="renderPartialComparison()" class="bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2 w-full sm:w-48 font-bold">
+                                    <option value="ALL">Todos los Clientes</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Mes Base (A)</label>
+                                <select id="compMonthA" onchange="renderPartialComparison()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 font-bold"></select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Mes Contraste (B)</label>
+                                <select id="compMonthB" onchange="renderPartialComparison()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 font-bold"></select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Días</label>
+                                <div class="flex items-center space-x-2">
+                                    <input type="number" id="compDayStart" value="1" min="1" max="31" onchange="renderPartialComparison()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-2 text-xs text-center text-white font-bold">
+                                    <span class="text-slate-400 text-xs">a</span>
+                                    <input type="number" id="compDayEnd" value="13" min="1" max="31" onchange="renderPartialComparison()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-2 text-xs text-center text-white font-bold">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="glass-card rounded-2xl p-4 border-l-4 border-l-cyan-400">
+                            <p class="text-[11px] font-bold uppercase text-slate-400">Viajes Totales</p>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <div><span id="compValA" class="text-xl font-black text-cyan-400">0</span><span class="text-xs text-slate-500"> vs </span><span id="compValB" class="text-xl font-black text-purple-400">0</span></div>
+                                <span id="compDiffBadge" class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">+0%</span>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-2xl p-4 border-l-4 border-l-amber-500">
+                            <p class="text-[11px] font-bold uppercase text-slate-400">Viajes ACEROS</p>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <div><span id="compCaasaA" class="text-xl font-black text-amber-400">0</span><span class="text-xs text-slate-500"> vs </span><span id="compCaasaB" class="text-xl font-black text-amber-300">0</span></div>
+                                <span id="compCaasaDiffBadge" class="text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400">0%</span>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-2xl p-4 border-l-4 border-l-rose-500">
+                            <p class="text-[11px] font-bold uppercase text-slate-400">Falso Flete</p>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <div><span id="compFfA" class="text-xl font-black text-rose-400">0</span><span class="text-xs text-slate-500"> vs </span><span id="compFfB" class="text-xl font-black text-rose-300">0</span></div>
+                                <span id="compFfDiffBadge" class="text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400">0%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col">
+                        <h4 class="font-extrabold text-sm sm:text-base text-white mb-4">Comparativa por Cliente</h4>
+                        <div class="relative flex-1 min-h-[250px]"><canvas id="chartPartialComparison"></canvas></div>
+                    </div>
+                </div>
+
+                <!-- OPERACIONES: ACEROS AREQUIPA (CAASA) -->
+                <div id="tabCaasaContent" class="hidden space-y-6">
+                    <div class="glass-card rounded-2xl p-4 sm:p-6 border-l-4 border-l-indigo-500 shadow-2xl">
+                        <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
+                            <div>
+                                <h4 class="font-extrabold text-lg sm:text-xl text-white flex items-center">
+                                    <i class="fa-solid fa-industry text-indigo-400 mr-2"></i>Operaciones Personalizadas: Aceros Arequipa (CAASA)
+                                </h4>
+                                <p class="text-[11px] text-slate-400">Análisis detallado de tipos de unidad (Tolvas, Plataformas, Camión), programas e incidencias de Falso Flete.</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2">
+                            <div class="glass-card rounded-2xl p-4 sm:p-6 lg:col-span-2 flex flex-col">
+                                <h4 class="font-extrabold text-sm sm:text-base text-white mb-4"><i class="fa-solid fa-layer-group text-purple-400 mr-2"></i>Viajes por Programa CAASA</h4>
+                                <div class="relative flex-1 min-h-[220px]"><canvas id="chartCaasaProgram"></canvas></div>
+                            </div>
+                            <div class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col">
+                                <h4 class="font-extrabold text-sm sm:text-base text-white mb-4"><i class="fa-solid fa-triangle-exclamation text-rose-400 mr-2"></i>Incidencia Falso Flete (%)</h4>
+                                <div class="relative flex-1 min-h-[220px]"><canvas id="chartCaasaFalsoFlete"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4">
+                            <div class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col">
+                                <h4 class="font-extrabold text-sm sm:text-base text-white mb-4"><i class="fa-solid fa-truck-ramp-box text-cyan-400 mr-2"></i>Remolques / Unidades Usadas (Tolva, Plataforma, Camión)</h4>
+                                <div class="relative flex-1 min-h-[220px]"><canvas id="chartCaasaTrailers"></canvas></div>
+                            </div>
+                            <div class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col">
+                                <h4 class="font-extrabold text-sm sm:text-base text-white mb-4"><i class="fa-solid fa-route text-emerald-400 mr-2"></i>Principales Rutas Aceros Arequipa</h4>
+                                <div class="relative flex-1 min-h-[220px]"><canvas id="chartCaasaRoutes"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TABLA DE REGISTROS (OCULTA POR DEFECTO) -->
+                <section class="glass-card rounded-2xl p-4 sm:p-6 space-y-4">
+                    <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                        <div class="flex items-center space-x-3">
+                            <button onclick="toggleRecordTable()" class="text-cyan-400 hover:text-white bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-2">
+                                <i id="tableToggleIcon" class="fa-solid fa-chevron-right"></i>
+                                <span id="tableToggleText">Ver Detalle de Registros</span>
+                            </button>
+                        </div>
+                        <span id="recordCountBadge" class="text-[11px] bg-slate-900 border border-slate-700 text-cyan-400 px-2.5 py-1 rounded-xl font-bold">0 Registros</span>
+                    </div>
+                    
+                    <div id="recordTableContainer" class="hidden space-y-3">
+                        <div class="overflow-x-auto max-h-80 rounded-xl border border-slate-800">
+                            <table class="w-full text-left text-xs text-slate-300">
+                                <thead class="bg-slate-900 text-slate-400 uppercase sticky top-0 border-b border-slate-800">
+                                    <tr><th class="p-3">Origen</th><th class="p-3">F. Inicio</th><th class="p-3">Tracto</th><th class="p-3">Chofer</th><th class="p-3">Programador</th><th class="p-3">Remolque</th><th class="p-3">Ruta</th><th class="p-3">Cliente</th><th class="p-3">Unidad</th></tr>
+                                </thead>
+                                <tbody id="dataTableBody" class="divide-y divide-slate-800/60 bg-slate-950/40"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Lógica Principal del Dashboard -->
+    <script src="dashboard.js"></script>
+</body>
+</html>
