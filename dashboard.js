@@ -248,7 +248,33 @@ function processWorkbook(workbook) {
 // INICIALIZACIÓN Y FILTROS
 // ==========================================
 
+function formatDayMonthEs(date) {
+    if (!date || isNaN(date.getTime())) return '--';
+    const monthsEs = [
+        'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+        'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+    return `${date.getDate()} de ${monthsEs[date.getMonth()]}`;
+}
+
+function updateLastUpdatedBadge() {
+    const dateEl = document.getElementById('lastUpdatedDate');
+    if (!dateEl) return;
+
+    let maxDate = null;
+    for (const row of globalDataClientes) {
+        if (row.date && !isNaN(row.date.getTime())) {
+            if (!maxDate || row.date.getTime() > maxDate.getTime()) {
+                maxDate = row.date;
+            }
+        }
+    }
+
+    dateEl.innerText = maxDate ? formatDayMonthEs(maxDate) : '--';
+}
+
 function onDataLoaded() {
+    updateLastUpdatedBadge();
     document.getElementById('uploadZone').classList.add('hidden');
     document.getElementById('dashboardApp').classList.remove('hidden');
     populateFilterDropdowns();

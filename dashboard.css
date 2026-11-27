@@ -32,3 +32,33 @@ body {
     color: #00f2fe;
     border-left: 4px solid #00f2fe;
 }
+
+.updated-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 1.2;
+    font-weight: 600;
+    color: #cbd5e1;
+    background: rgba(19, 27, 46, 0.9);
+    border: 1px solid rgba(0, 242, 254, 0.25);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.updated-badge .updated-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background-color: #00f2fe;
+    box-shadow: 0 0 8px rgba(0, 242, 254, 0.8);
+    flex-shrink: 0;
+}
+
+.updated-badge .updated-date {
+    color: #00f2fe;
+    font-weight: 700;
+}
