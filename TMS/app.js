@@ -174,7 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
         el.addEventListener('click', () => viajeModal.classList.add('hidden'));
     });
 
-    // Guardar o actualizar viaje en Supabase
+    // Guardar o actualizar viaje en Supabase (relacionado a clientes por RUC)
     formViaje.addEventListener('submit', async (e) => {
         e.preventDefault();
         const viajeId = document.getElementById('viaje-id').value.trim();
@@ -183,39 +183,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const tractoCodigo = document.getElementById('viaje-tracto-codigo').value.trim() || null;
         const carretaCodigo = document.getElementById('viaje-carreta-codigo').value.trim() || null;
         const diaSemana = document.getElementById('viaje-dia').value.trim();
-        const clienteNombre = document.getElementById('viaje-cliente').value.trim().toUpperCase();
+
+        const selectCliente = document.getElementById('viaje-cliente-select');
+        const clienteRuc = selectCliente.value.trim() || null;
+        const opcionSeleccionada = selectCliente.options[selectCliente.selectedIndex];
+        const clienteNombre = (opcionSeleccionada?.dataset?.nombre || '').trim().toUpperCase();
+
         const origen = document.getElementById('viaje-origen').value.trim().toUpperCase();
         const destino = document.getElementById('viaje-destino').value.trim().toUpperCase();
         const estado = document.getElementById('viaje-estado').value;
         const fechaViaje = document.getElementById('viaje-fecha').value || null;
         const observaciones = document.getElementById('viaje-obs').value.trim();
 
-        if (!clienteNombre) {
-            mostrarToast('Ingresa el nombre o razón social del cliente.', 'warning');
+        if (!clienteRuc || !clienteNombre) {
+            mostrarToast('Selecciona un cliente válido por RUC.', 'warning');
             return;
-        }
-
-        // Registrar cliente si no existe aún en catálogo
-        let clienteId = null;
-        try {
-            const { data: cliExistente } = await supabaseClient
-                .from('clientes')
-                .select('id')
-                .ilike('razon_social', clienteNombre)
-                .limit(1);
-
-            if (cliExistente && cliExistente.length > 0) {
-                clienteId = cliExistente[0].id;
-            } else {
-                const { data: cliCreado } = await supabaseClient
-                    .from('clientes')
-                    .insert([{ razon_social: clienteNombre }])
-                    .select('id')
-                    .single();
-                if (cliCreado) clienteId = cliCreado.id;
-            }
-        } catch (errCli) {
-            console.warn('No se pudo sincronizar catálogo de clientes:', errCli);
         }
 
         const payload = {
@@ -223,7 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
             conductor_dni: conductorDni,
             tracto_codigo: tractoCodigo,
             carreta_codigo: carretaCodigo,
-            cliente_id: clienteId,
+            cliente_ruc: clienteRuc,
             cliente_nombre: clienteNombre,
             dia_semana: diaSemana,
             fecha_viaje: fechaViaje,
@@ -438,22 +420,36 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+// CARGAR CLIENTES DESDE SUPABASE RELACIONADOS POR RUC
 async function cargarCatalogoClientes() {
     try {
         const { data, error } = await supabaseClient
             .from('clientes')
-            .select('id, razon_social')
+            .select('id, razon_social, ruc_dni')
             .order('razon_social');
 
-        if (!error && data) {
-            estadoCache.clientes = data;
-            const datalist = document.getElementById('lista-clientes-sugeridos');
-            if (datalist) {
-                datalist.innerHTML = data.map(c => `<option value="${c.razon_social}">`).join('');
-            }
+        if (error) {
+            console.warn('No se pudo cargar la tabla clientes:', error);
+            return;
         }
+
+        estadoCache.clientes = data || [];
+        const selectCliente = document.getElementById('viaje-cliente-select');
+        if (!selectCliente) return;
+
+        selectCliente.innerHTML = '<option value="">Seleccionar cliente...</option>';
+        estadoCache.clientes.forEach(cli => {
+            const ruc = String(cli.ruc_dni || '').trim();
+            const nombre = String(cli.razon_social || '').trim();
+            if (!ruc) return;
+            const opt = document.createElement('option');
+            opt.value = ruc;
+            opt.dataset.nombre = nombre;
+            opt.textContent = `${ruc} - ${nombre}`;
+            selectCliente.appendChild(opt);
+        });
     } catch (e) {
-        console.warn('Catálogo de clientes no disponible aún:', e);
+        console.warn('Error al cargar catálogo de clientes:', e);
     }
 }
 
@@ -484,7 +480,7 @@ async function cargarTableroFlotaYAsignaciones() {
         }
 
         if (viajesRes.error) {
-            console.warn('No se pudieron cargar programaciones_viajes (¿ejecutaste el SQL?):', viajesRes.error);
+            console.warn('No se pudieron cargar programaciones_viajes:', viajesRes.error);
             estadoCache.viajes = [];
         } else {
             estadoCache.viajes = viajesRes.data || [];
@@ -614,6 +610,7 @@ function renderGanttGrid(asignaciones, viajes = []) {
                 viajeTag.title = 'Clic para editar estado, cliente o eliminar viaje';
                 viajeTag.innerHTML = `
                     <div class="font-bold truncate">${viaje.cliente_nombre || 'Cliente'}</div>
+                    ${viaje.cliente_ruc ? `<div class="text-[9px] opacity-80">RUC: ${viaje.cliente_ruc}</div>` : ''}
                     ${(viaje.origen || viaje.destino)
                         ? `<div class="text-[10px] opacity-90 truncate">${viaje.origen || '?'} → ${viaje.destino || '?'}</div>`
                         : ''}
@@ -673,6 +670,7 @@ function abrirModalViaje({ viajeExistente, unidadObj, dia }) {
     const modal = document.getElementById('viaje-modal');
     const titulo = document.getElementById('titulo-viaje-modal');
     const btnEliminar = document.getElementById('btn-eliminar-viaje');
+    const selectCliente = document.getElementById('viaje-cliente-select');
 
     document.getElementById('form-viaje').reset();
 
@@ -690,7 +688,7 @@ function abrirModalViaje({ viajeExistente, unidadObj, dia }) {
     if (viajeExistente) {
         titulo.textContent = 'Editar Viaje / Estado';
         btnEliminar.classList.remove('hidden');
-        document.getElementById('viaje-cliente').value = viajeExistente.cliente_nombre || '';
+        selectCliente.value = viajeExistente.cliente_ruc || '';
         document.getElementById('viaje-origen').value = viajeExistente.origen || '';
         document.getElementById('viaje-destino').value = viajeExistente.destino || '';
         document.getElementById('viaje-estado').value = viajeExistente.estado || 'CARGA';
@@ -699,11 +697,12 @@ function abrirModalViaje({ viajeExistente, unidadObj, dia }) {
     } else {
         titulo.textContent = 'Programar Nuevo Viaje';
         btnEliminar.classList.add('hidden');
+        selectCliente.value = '';
         document.getElementById('viaje-estado').value = 'CARGA';
     }
 
     modal.classList.remove('hidden');
-    document.getElementById('viaje-cliente').focus();
+    selectCliente.focus();
 }
 
 // GESTIÓN DE PESTAÑAS DEL PANEL ADMIN
