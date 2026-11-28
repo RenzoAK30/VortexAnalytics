@@ -6,6 +6,8 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_
 
 // Tipos de unidad considerados como Tracto/Camión tractor en Enganches
 const TIPOS_TRACTORES = ['TRACTO', 'CAMION FURGON', 'CAMION PLATAFORMA'];
+// Tipos que ya vienen completos y NO requieren carreta
+const TIPOS_SIN_CARRETA = ['CAMION FURGON', 'CAMION PLATAFORMA'];
 
 const ESTILOS_ESTADO = {
     CARGA: 'bg-amber-600/85 border-amber-400/50 text-amber-50',
@@ -79,6 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const formUnidad = document.getElementById('form-unidad');
     const formConductor = document.getElementById('form-conductor');
     const formEnganche = document.getElementById('form-enganche');
+    const selectTractoEnganche = document.getElementById('eng-tracto');
     const btnCancelarEditUnidad = document.getElementById('btn-cancelar-edit-unidad');
     const btnCancelarEditConductor = document.getElementById('btn-cancelar-edit-conductor');
 
@@ -167,6 +170,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // Pestañas del Panel Admin vía data-tab
     document.querySelectorAll('[data-tab]').forEach(btn => {
         btn.addEventListener('click', () => cambiarTabAdmin(btn.dataset.tab));
+    });
+
+    // Actualizar selector de carreta según el tipo de tracto seleccionado
+    selectTractoEnganche.addEventListener('change', () => {
+        actualizarSelectorCarretaPorTracto();
     });
 
     // Cerrar / Cancelar modal de viaje
@@ -356,22 +364,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
     btnCancelarEditConductor.addEventListener('click', resetearFormConductor);
 
-    // Crear Enganche Base con validación de duplicados
+    // Crear Enganche Base con validación de duplicados y regla de carreta según tipo de tracto
     formEnganche.addEventListener('submit', async (e) => {
         e.preventDefault();
         const conductor_dni = document.getElementById('eng-conductor').value;
         const tracto_codigo = document.getElementById('eng-tracto').value;
-        const carreta_codigo = document.getElementById('eng-carreta').value;
+        const selectCarreta = document.getElementById('eng-carreta');
+        const carreta_codigo = selectCarreta.value || null;
 
-        if (!conductor_dni || !tracto_codigo || !carreta_codigo) {
-            mostrarToast('Selecciona conductor, tracto y carreta.', 'warning');
+        const uniTracto = estadoCache.unidades.find(u => u.codigo_interno === tracto_codigo);
+        const tipoTracto = String(uniTracto?.tipo || '').trim().toUpperCase();
+        const requiereCarreta = tipoTracto === 'TRACTO';
+
+        if (!conductor_dni || !tracto_codigo) {
+            mostrarToast('Selecciona conductor y unidad tracto/camión.', 'warning');
+            return;
+        }
+
+        if (requiereCarreta && !carreta_codigo) {
+            mostrarToast('Para unidades tipo TRACTO debes seleccionar una carreta.', 'warning');
             return;
         }
 
         const engancheDuplicado = estadoCache.asignaciones.some(a =>
             a.conductor?.dni === conductor_dni &&
             a.tracto?.codigo_interno === tracto_codigo &&
-            a.carreta?.codigo_interno === carreta_codigo
+            (a.carreta?.codigo_interno || null) === carreta_codigo
         );
 
         if (engancheDuplicado) {
@@ -395,6 +413,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         mostrarToast('Unidad enganchada correctamente.', 'success');
         formEnganche.reset();
+        actualizarSelectorCarretaPorTracto();
         await refrescarDatosAdmin();
         await cargarTableroFlotaYAsignaciones();
     });
@@ -535,7 +554,7 @@ function renderizarFlotaDisponible(listaAsignaciones, filtro = '') {
             tractoCodigo: asig.tracto?.codigo_interno || '',
             tracto: asig.tracto?.placa || 'S/Tracto',
             carretaCodigo: asig.carreta?.codigo_interno || '',
-            carreta: asig.carreta?.placa || 'S/Carreta',
+            carreta: asig.carreta?.placa || 'Sin Carreta',
             tipoCarreta: asig.carreta?.tipo || ''
         };
 
@@ -585,7 +604,7 @@ function renderGanttGrid(asignaciones, viajes = []) {
         tdInfo.className = 'p-3 border-b border-slate-700 bg-slate-900/40 text-xs align-top';
         tdInfo.innerHTML = `
             <div class="font-bold text-slate-200">${conductorNombre}</div>
-            <div class="text-slate-400 text-[10px] mt-0.5">Tr: ${tractoPlaca || 'S/P'} | Cr: ${carretaPlaca || 'S/P'}</div>
+            <div class="text-slate-400 text-[10px] mt-0.5">Tr: ${tractoPlaca || 'S/P'} | Cr: ${carretaPlaca || 'N/A'}</div>
         `;
         tr.appendChild(tdInfo);
 
@@ -631,7 +650,7 @@ function renderGanttGrid(asignaciones, viajes = []) {
                             tractoCodigo: asig.tracto?.codigo_interno || '',
                             tracto: tractoPlaca,
                             carretaCodigo: asig.carreta?.codigo_interno || '',
-                            carreta: carretaPlaca
+                            carreta: carretaPlaca || 'Sin Carreta'
                         },
                         dia
                     });
@@ -682,7 +701,7 @@ function abrirModalViaje({ viajeExistente, unidadObj, dia }) {
     document.getElementById('viaje-dia').value = viajeExistente?.dia_semana || dia;
 
     document.getElementById('lbl-viaje-conductor').textContent = unidadObj.conductor || viajeExistente?.conductor_dni || 'Conductor';
-    document.getElementById('lbl-viaje-conjunto').textContent = `Tracto: ${unidadObj.tracto || 'S/P'} | Carreta: ${unidadObj.carreta || 'S/P'}`;
+    document.getElementById('lbl-viaje-conjunto').textContent = `Tracto: ${unidadObj.tracto || 'S/P'} | Carreta: ${unidadObj.carreta || 'Sin Carreta'}`;
     document.getElementById('lbl-viaje-dia').textContent = viajeExistente?.dia_semana || dia;
 
     if (viajeExistente) {
@@ -872,17 +891,46 @@ async function eliminarConductor(dni) {
     }
 }
 
+// Actualiza el selector de carreta según el tipo de unidad seleccionada en Tracto:
+// - CAMION PLATAFORMA o CAMION FURGON: queda vacío y deshabilitado (no necesitan carreta)
+// - TRACTO: habilita las carretas registradas (excluyendo tractos y tipos sin carreta)
+function actualizarSelectorCarretaPorTracto() {
+    const selectTracto = document.getElementById('eng-tracto');
+    const selectCarreta = document.getElementById('eng-carreta');
+    if (!selectTracto || !selectCarreta) return;
+
+    const codigoTracto = selectTracto.value;
+    const uniTracto = estadoCache.unidades.find(u => u.codigo_interno === codigoTracto);
+    const tipoTracto = String(uniTracto?.tipo || '').trim().toUpperCase();
+
+    if (!codigoTracto || TIPOS_SIN_CARRETA.includes(tipoTracto)) {
+        selectCarreta.innerHTML = '<option value="">Seleccionar Carreta...</option>';
+        selectCarreta.value = '';
+        selectCarreta.disabled = true;
+        selectCarreta.required = false;
+        return;
+    }
+
+    // Caso TRACTO: admitir carretas registradas
+    selectCarreta.disabled = false;
+    selectCarreta.required = true;
+    selectCarreta.innerHTML = '<option value="">Seleccionar Carreta...</option>';
+
+    estadoCache.unidades.forEach(u => {
+        const tipoNorm = String(u.tipo || '').trim().toUpperCase();
+        if (!TIPOS_TRACTORES.includes(tipoNorm)) {
+            selectCarreta.innerHTML += `<option value="${u.codigo_interno}">${u.placa || u.codigo_interno} - ${tipoNorm}</option>`;
+        }
+    });
+}
+
 // ASIGNACIONES Y ENGANCHES
-// Tracto: TRACTO, CAMION FURGON y CAMION PLATAFORMA
-// Carreta: excluye CAMION FURGON y CAMION PLATAFORMA (y TRACTO)
 async function cargarDatosEnganches() {
     const selectCond = document.getElementById('eng-conductor');
     const selectTracto = document.getElementById('eng-tracto');
-    const selectCarreta = document.getElementById('eng-carreta');
 
     selectCond.innerHTML = '<option value="">Seleccionar Conductor...</option>';
     selectTracto.innerHTML = '<option value="">Seleccionar Tracto...</option>';
-    selectCarreta.innerHTML = '<option value="">Seleccionar Carreta...</option>';
 
     const { data: conds } = await supabaseClient.from('conductores').select('dni, conductor').order('conductor');
     if (conds) {
@@ -891,17 +939,18 @@ async function cargarDatosEnganches() {
         });
     }
 
-    const { data: unis } = await supabaseClient.from('unidades').select('codigo_interno, placa, tipo').order('codigo_interno');
+    const { data: unis } = await supabaseClient.from('unidades').select('*').order('codigo_interno');
     if (unis) {
+        estadoCache.unidades = unis;
         unis.forEach(u => {
             const tipoNorm = String(u.tipo || '').trim().toUpperCase();
             if (TIPOS_TRACTORES.includes(tipoNorm)) {
                 selectTracto.innerHTML += `<option value="${u.codigo_interno}">${u.placa || u.codigo_interno} (${tipoNorm})</option>`;
-            } else if (tipoNorm !== 'TRACTO') {
-                selectCarreta.innerHTML += `<option value="${u.codigo_interno}">${u.placa || u.codigo_interno} - ${tipoNorm}</option>`;
             }
         });
     }
+
+    actualizarSelectorCarretaPorTracto();
 
     const tbody = document.getElementById('tabla-crud-enganches');
     tbody.innerHTML = `<tr><td colspan="4" class="p-3 text-center text-slate-400">Cargando enganches...</td></tr>`;
@@ -927,10 +976,14 @@ async function cargarDatosEnganches() {
     estadoCache.asignaciones.forEach(asig => {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-700/30';
+        const carretaTexto = asig.carreta?.placa
+            ? `${asig.carreta.placa} (${asig.carreta.tipo || ''})`
+            : 'Sin carreta (Unidad completa)';
+
         tr.innerHTML = `
             <td class="p-3 font-semibold text-slate-200">${asig.conductor?.conductor || 'N/D'}</td>
-            <td class="p-3 text-slate-300">${asig.tracto?.placa || 'N/D'}</td>
-            <td class="p-3 text-slate-300">${asig.carreta?.placa || 'N/D'} (${asig.carreta?.tipo || ''})</td>
+            <td class="p-3 text-slate-300">${asig.tracto?.placa || 'N/D'} (${asig.tracto?.tipo || ''})</td>
+            <td class="p-3 text-slate-300">${carretaTexto}</td>
             <td class="p-3 text-right">
                 <button type="button" data-del-enganche="${asig.id}" class="bg-red-600/80 hover:bg-red-500 text-white px-2 py-1 rounded text-[10px]">Desenganchar</button>
             </td>
